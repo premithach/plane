@@ -89,17 +89,26 @@ export function partitionWorkItemProperties(options: PropertyPartitionOptions): 
     .toSorted((a, b) => a.item.hidePriority - b.item.hidePriority || a.order - b.order)
     .map(({ item }) => item);
 
-  let visibleCount = 0;
-  let used = 0;
-  let slack = 0;
-  for (const [index, item] of ranked.entries()) {
-    used += (index > 0 ? gap : 0) + widthAt(item, smallestTier(item));
-    const hiddenCount = ranked.length - index - 1;
-    const triggerRoom = hiddenCount > 0 ? gap + triggerWidth(hiddenCount) : 0;
-    const remaining = budget - used - triggerRoom;
-    if (remaining >= 0) {
-      visibleCount = index + 1;
-      slack = remaining;
+  const fullWidth = ranked.reduce(
+    (width, item, index) => width + ((index > 0 ? gap : 0) + widthAt(item, smallestTier(item))),
+    0
+  );
+  let visibleCount = ranked.length;
+  let slack = budget - fullWidth;
+  if (slack < 0) {
+    visibleCount = 0;
+    slack = 0;
+    let used = 0;
+    for (const [index, item] of ranked.entries()) {
+      used += (index > 0 ? gap : 0) + widthAt(item, smallestTier(item));
+      // Every longer prefix uses at least this much chip space, even without a trigger.
+      if (used > budget) break;
+      const hiddenCount = ranked.length - index - 1;
+      const remaining = budget - used - (gap + triggerWidth(hiddenCount));
+      if (remaining >= 0) {
+        visibleCount = index + 1;
+        slack = remaining;
+      }
     }
   }
 
