@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   WORK_ITEM_PROPERTY_HIDE_ORDER,
   getWorkItemPropertyHidePriority,
@@ -131,6 +131,25 @@ describe("partitionWorkItemProperties", () => {
       previous = visibleKeys;
     }
     expect(previous).toHaveLength(items.length);
+  });
+
+  it("does not measure the overflow trigger when all chips fit", () => {
+    const measure = vi.fn((_hiddenCount: number) => TRIGGER);
+    const items = [item("state", 0, 100), item("labels", 3, 60, 20)];
+    const result = partitionWorkItemProperties({ items, budget: 168, gap: GAP, triggerWidth: measure });
+
+    expect(result.visibleKeys).toEqual(["state", "labels"]);
+    expect(result.tierByKey.get("labels")).toBe(0);
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  it("only measures the trigger for prefixes whose chips fit on their own", () => {
+    const measure = vi.fn((_hiddenCount: number) => TRIGGER);
+    const items = [item("state", 0, 90), item("priority", 1, 90), item("link", 12, 90)];
+    const result = partitionWorkItemProperties({ items, budget: 160, gap: GAP, triggerWidth: measure });
+
+    expect(result.visibleKeys).toEqual(["state"]);
+    expect(measure.mock.calls).toEqual([[2]]);
   });
 
   it("sizes the trigger reservation from the collapsed count", () => {
